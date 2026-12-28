@@ -7,7 +7,8 @@ order: 6
 # samcode syntax
 
 `samcode` is the assembly language, assembled by `samcode/state.c`. It is a
-single-pass, line-oriented language: sections, labels, then instructions.
+line-oriented language with a label/size preprocessing pass followed by an
+assembly pass.
 
 ## Sections
 
@@ -40,47 +41,66 @@ There is no `dw` (double word) yet, and no `times` repetition.
 
 ## Labels
 
-A `name:` at the start of a line records the current address in the label
-table. Labels must be **defined before use**, the assembler is single-pass,
-so a forward reference exits with `label '…' not found`.
+A `name:` at the start of a line records its address in the label table during
+preprocessing. Since this happens before code generation, labels can be
+referenced before their definition, for example by `call f1` when `f1:` appears
+later in the file.
 
 ## Instructions
 
 ### `mov`
 
 ```asm
-mov r0, 5          ; movi: imm32 into register
-mov r1, r0         ; reg <- reg
-mov r2, [var]      ; load byte at label address
-mov r3, [var + 2]  ; load byte at label + p * q  (p = 2, q defaults to 1)
-mov r4, [%r0]      ; load byte at address in r0
-mov r5, [%r0 + 1 * 8] ; load byte at r0 + 1 * 8
+mov r0, 5
+mov r1, r0
+mov r2, [var]
+mov r3, [var + 2]
+mov r4, [%r0]
+mov r5, [%r0 + 1 * 8]
 ```
 
-`p` and `q` must each fit in one byte; the assembler checks this.
+Immediate values are encoded as 32-bit values. `mov` can copy a register, load
+one byte from a label or address, or load through a register. In indexed
+addressing forms, `p` and `q` must each fit in one byte.
 
 ### `lea`
 
 ```asm
-lea r6, [%r0]        ; r6 = r0
-lea r7, [%r0 - 2]    ; r7 = r0 - 2
-lea r8, [%r0 + 5]    ; r8 = r0 + 5
-lea r9, [%r0 + 2 * 8] ; r9 = r0 + 16
+lea r6, [%r0]
+lea r7, [%r0 - 2]
+lea r8, [%r0 + 5]
+lea r9, [%r0 + 2 * 8]
 ```
+
+`lea` copies a register or calculates that register plus or minus an offset.
 
 ### Control
 
 ```asm
-nop     ; do nothing
-ret     ; return from call (pop return address)
-exit    ; stop the CPU
+.text:
+  call f1
+  exit
+
+f1:
+  mov r0, 100
+  ret
 ```
 
-`call` is a stub at the moment: it is recognised but emits no code.
+`call` accepts a label or an absolute address. It saves the return address and
+branches to the target; `ret` restores that address so execution continues
+after the call.
+
+```asm
+nop
+ret
+exit
+```
+
+`nop` does nothing, `ret` returns from a call, and `exit` stops the CPU.
 
 ## Not yet supported
 
-- `add`, `sub`, `call` (real codegen), `jump`, `push`, `pop`
+- `add`, `addi`, `addi2`, `sub`, `jumpabs`, `push`, `pop`
 - `dw`, `equ`, `.extern` / `porta` / `portb` / `pcall` (see [Roadmap](roadmap))
 - Comments, `$`-prefixed labels, string escapes beyond the quote handling
   in `db`

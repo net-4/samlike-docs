@@ -54,5 +54,5 @@ Create `hello.asm`:
 Then run it through the test executable. `mov r2, [msg]` loads the first byte
 of the string (`H`, 72) into `r2`, see [samcode](samcode) for the addressing modes.
 
-> The canonical example, `tests/code.asm`, exercises every `mov` and `lea`
-> form. It is walked through in [Examples](examples).
+> The current `tests/code.asm` smoke test calls a label defined later in the
+> file, returns, and leaves `r0` set to `100`. See [Examples](examples).

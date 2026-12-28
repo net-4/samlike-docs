@@ -21,7 +21,7 @@ shared 31-byte instruction buffer (`__sam_inst_buf`); copy it into memory with
 | 7 | `LEA_R` | `lea reg1, [reg2]` | 3 | `lea rX, [%rY]` |
 | 8 | `LEA_RPMA_AM` | `lea reg1, [reg2 + p * q]` | 5 | `lea rX, [%rY + p * q]` |
 | 9 | `LEA_RMMA_AM` | `lea reg1, [reg2 - p * q]` | 5 | `lea rX, [%rY - p * q]` |
-| 10 | `CALL` | `call 2-byte location` | 3 | stub only, emits nothing yet |
+| 10 | `CALL` | `call 2-byte location` | 3 | `call label` / `call <address>` |
 | 11 | `RET` | `ret` | 1 | `ret` |
 | 12 | `NOP` | `nop` | 1 | `nop` |
 | 13 | `PUSH_R` | push register (1 byte) | n/a | no |
@@ -37,14 +37,14 @@ shared 31-byte instruction buffer (`__sam_inst_buf`); copy it into memory with
 ## Notes
 
 - **Assembler coverage is incomplete.** The assembler can emit `mov`, `lea`,
-  `nop`, `ret` and `exit`. The CPU *executes* `call`, `jumpabs`, `add`,
-  `addi`, `addi2`, `sub`, `push` and `pop`, but the assembler cannot produce
-  most of them yet, today you use `sam_opc_*()` from C, as `tests/test.c`
-  does in its disabled `test1()`.
+  `call`, `nop`, `ret` and `exit`. The CPU also has `jumpabs`, `add`, `addi`,
+  `addi2`, `sub`, `push` and `pop`, but the assembler cannot produce those yet.
+  They can be emitted from C with `sam_opc_*()` where an encoder is implemented.
 - `PUSH_R` / `PUSHI` / `POP` encoders are stubs: they return the shared buffer
   without setting an opcode or length.
-- The `call` branch in `_skil_text` only parses the start of an address; the
-  empty block is a placeholder.
+- `call` accepts an absolute address or a label. The prepass records labels
+  before code generation, so a call can target a label later in the source.
+  Execution pushes a return address; `ret` restores it.
 - `[addr]` loads read a **single byte** from memory into the register
   (zero-extended), not a word.
 - `lea` with a plain register copies the register value; the `± p * q` forms

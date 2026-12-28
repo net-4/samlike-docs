@@ -36,7 +36,7 @@ char *code = read_file("tests/code.asm");
 cpu_t cpu = sam_cpu_new();
 sc_state_t state = sc_new(code, (const char *)code, &cpu);
 
-sc_preprocess(&state);  // registers the state as the global assembler state
+sc_preprocess(&state);  // records label addresses and sets the assembler state
 sc_init();              // assembles the source into cpu.mem
 
 sam_cpu_emulate(&cpu);

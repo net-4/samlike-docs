@@ -6,7 +6,26 @@ order: 8
 
 # Examples
 
-## `tests/code.asm`: the canonical program
+## `tests/code.asm`: forward call and return
+
+```asm
+.text:
+  call f1
+  exit
+
+f1:
+  mov r0, 100
+  ret
+```
+
+`f1` is defined after its call. The prepass records it at address `8196`
+(`.text` begins at `8192`; `call` uses three bytes and `exit` one). The CPU
+calls `f1`, sets `r0` to `100`, returns to `exit`, and stops. The smoke test
+leaves `r0` at `100` and restores the stack pointer.
+
+## Addressing modes: `mov` and `lea`
+
+This separate sample demonstrates the memory and address-calculation forms:
 
 ```asm
 .data:
@@ -29,7 +48,7 @@ order: 8
   exit
 ```
 
-What it demonstrates, in order:
+It demonstrates, in order:
 
 | Instruction | Effect |
 |---|---|
@@ -44,13 +63,15 @@ What it demonstrates, in order:
 | `lea r8, [%r0 + 5]` | `r8 = 10` |
 | `lea r9, [%r0 + 2 * 8]` | `r9 = 21` |
 
-Running it with `SAMLIKE_TEST_EXE` ends with `rsp` untouched at `32767`,
-`r8`/`r9` are real registers now, not aliases for `rsp`/`rbp`.
+Save this sample as a separate `.asm` file and pass it to `SAMLIKE_TEST_EXE`.
+It ends with `rsp` untouched at `32767`; `r8`/`r9` are real registers now, not
+aliases for `rsp`/`rbp`.
 
 ## The README's vision example
 
-The top-level README shows a longer, aspirational program using `.extern`,
-`dw`, `movi`, `rep movsb` and `$`-prefixed labels to call host functions
-(`get_element_by_id`, `add_event_listener`, `print_string`) from `net4::browser`.
-None of those features exist in the assembler yet, treat that example as a
-design target, not runnable code. It is what the [Roadmap](roadmap) is about.
+The top-level README shows a longer, aspirational host-linkage program using
+`.extern`, `dw`, `rep movsb` and `$`-prefixed labels to call functions such as
+`get_element_by_id` and `add_event_listener` from `net4::browser`. Internal
+`call label` works, but external-function linkage and the other listed
+features are not implemented. Treat that example as a design target, not
+runnable code. It is what the [Roadmap](roadmap) is about.

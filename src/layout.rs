@@ -120,7 +120,7 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} | samlike</title>
 <meta name="description" content="samlike: a simple emulator with an assembler.">
-<link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=2">
 <link rel="stylesheet" href="/static/style.css">
 <script>
   // Set the theme before first paint; falls back to the OS preference.
