@@ -15,6 +15,19 @@ Then open http://127.0.0.1:8080.
 Environment variables: `PORT` (default `8080`), `HOST` (default
 `127.0.0.1`), `DOCS_DIR`, `STATIC_DIR`.
 
+## Deploy on Render (free)
+
+The included `render.yaml` and `Dockerfile` configure a free Render web
+service. Push this repository to GitHub, select **New > Blueprint** in Render,
+and connect the repository. Render builds the Rust binary, bundles the Markdown
+and CSS, and clones the public `samlike` repository into the image for the
+source browser.
+
+Render's free web services sleep after 15 minutes without traffic and may take
+about a minute to wake. Their filesystem is ephemeral, so a manual repository
+refresh is not retained across sleep, restart, or redeploy. New `samlike`
+changes are reliably picked up when the service image is rebuilt.
+
 Docs are Markdown files in `docs/`, loaded and rendered once at startup.
 Edit a file and restart to see changes. Diagrams are written as
 `` ```mermaid `` fences and rendered client-side by Mermaid (CDN), loaded
