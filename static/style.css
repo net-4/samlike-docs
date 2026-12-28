@@ -1,0 +1,434 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #666666;
+  --border: #dddddd;
+  --sidebar-bg: #f7f7f5;
+  --code-bg: #f2f2ef;
+  --accent: #0b5cad;
+  --accent-hover: #084a8c;
+  --tok-kw: #cf222e;
+  --tok-num: #055cc5;
+  --tok-str: #032f62;
+  --tok-com: #6a737d;
+  --tok-reg: #6f42c1;
+  --tok-dir: #22863a;
+  --tok-fn: #8250df;
+  --tok-label: #735c0f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414;
+    --fg: #e8e8e8;
+    --muted: #a3a3a3;
+    --border: #333333;
+    --sidebar-bg: #1b1b1b;
+    --code-bg: #222222;
+    --accent: #6aa8e8;
+    --accent-hover: #93c2f2;
+    --tok-kw: #ff7b72;
+    --tok-num: #79c0ff;
+    --tok-str: #a5d6ff;
+    --tok-com: #8b949e;
+    --tok-reg: #d2a8ff;
+    --tok-dir: #7ee787;
+    --tok-fn: #d2a8ff;
+    --tok-label: #e3b341;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #141414;
+  --fg: #e8e8e8;
+  --muted: #a3a3a3;
+  --border: #333333;
+  --sidebar-bg: #1b1b1b;
+  --code-bg: #222222;
+  --accent: #6aa8e8;
+  --accent-hover: #93c2f2;
+  --tok-kw: #ff7b72;
+  --tok-num: #79c0ff;
+  --tok-str: #a5d6ff;
+  --tok-com: #8b949e;
+  --tok-reg: #d2a8ff;
+  --tok-dir: #7ee787;
+  --tok-fn: #d2a8ff;
+  --tok-label: #e3b341;
+}
+
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #666666;
+  --border: #dddddd;
+  --sidebar-bg: #f7f7f5;
+  --code-bg: #f2f2ef;
+  --accent: #0b5cad;
+  --accent-hover: #084a8c;
+  --tok-kw: #cf222e;
+  --tok-num: #055cc5;
+  --tok-str: #032f62;
+  --tok-com: #6a737d;
+  --tok-reg: #6f42c1;
+  --tok-dir: #22863a;
+  --tok-fn: #8250df;
+  --tok-label: #735c0f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+pre {
+  background: var(--code-bg);
+  padding: 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+pre code { background: none; padding: 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  font-size: 0.95em;
+}
+th, td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; }
+th { background: var(--code-bg); }
+img { max-width: 100%; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+.brand {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--fg);
+}
+.brand:hover { text-decoration: none; }
+.topnav { display: flex; gap: 1rem; }
+.menu-toggle, .menu-toggle-label { display: none; }
+#theme-toggle {
+  margin-left: auto;
+  background: var(--code-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  max-width: 1180px;
+  margin: 0 auto;
+  /* Stretch (not start) so the sidebar's grid area is full height,
+     that is what lets position: sticky actually stick. */
+  align-items: stretch;
+}
+.sidebar {
+  position: sticky;
+  top: 57px;
+  height: calc(100vh - 57px);
+  max-height: calc(100vh - 57px);
+  overflow-y: auto;
+  padding: 1.5rem 1rem;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+.nav-toggle, .nav-toggle-label { display: none; }
+
+.tok-kw { color: var(--tok-kw); font-weight: 600; }
+.tok-num { color: var(--tok-num); }
+.tok-str { color: var(--tok-str); }
+.tok-com { color: var(--tok-com); font-style: italic; }
+.tok-reg { color: var(--tok-reg); font-weight: 600; }
+.tok-dir { color: var(--tok-dir); font-weight: 600; }
+.tok-fn { color: var(--tok-fn); }
+.tok-label { color: var(--tok-label); font-weight: 600; }
+.search input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  margin-bottom: 1rem;
+}
+.nav-section {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 1.2rem 0 0.4rem;
+}
+.nav-list { list-style: none; margin: 0; padding: 0; }
+.nav-list a {
+  display: block;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  color: var(--fg);
+}
+.nav-list a:hover { background: var(--code-bg); text-decoration: none; }
+.nav-list a.active { background: var(--code-bg); font-weight: 600; }
+
+.content {
+  padding: 2rem clamp(1rem, 4vw, 3rem);
+  max-width: 780px;
+}
+.content h1 { margin-top: 0; }
+.muted { color: var(--muted); }
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.pager span { display: block; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+.pager.next { flex-direction: row-reverse; text-align: right; }
+
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 1.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.hero h1 {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 3rem;
+  margin: 0 0 0.5rem;
+}
+.tagline { font-size: 1.15rem; max-width: 640px; }
+.button {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 4px;
+  margin-right: 0.5rem;
+}
+.button:hover { background: var(--accent-hover); color: #fff; text-decoration: none; }
+.button.ghost { background: none; color: var(--accent); border: 1px solid var(--border); }
+
+.mermaid {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  text-align: center;
+  cursor: zoom-in;
+}
+.mermaid svg { max-width: 100%; height: auto; }
+
+.modal { display: none; }
+.modal.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+body.modal-open { overflow: hidden; }
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+.modal-content {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 2.5rem 1.5rem 1.5rem;
+  width: 92vw;
+  max-width: 1200px;
+  max-height: 90vh;
+  overflow: auto;
+}
+.modal-chart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-chart svg {
+  display: block;
+  /* Size by height (vertical diagrams) and centre in the flex container.
+     !important beats the inline max-width Mermaid sets on the SVG. */
+  width: auto;
+  height: 75vh;
+  max-height: 75vh;
+  max-width: 100% !important;
+}
+.modal-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  background: var(--code-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+}
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1rem;
+  color: var(--fg);
+  display: block;
+}
+.card:hover { border-color: var(--accent); text-decoration: none; }
+.card h3 { margin-top: 0; color: var(--accent); }
+.card p { margin-bottom: 0; color: var(--muted); }
+
+.result { border-bottom: 1px solid var(--border); padding: 1rem 0; }
+
+/* File browser (GitHub-style) */
+.repo-meta { color: var(--fg); }
+.branch {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.9em;
+}
+.sync-status { margin: 0.25rem 0 1rem; }
+.refresh-form { display: inline-block; margin-left: 0.75rem; }
+.refresh-form .button { padding: 0.2rem 0.7rem; }
+.banner {
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  border-radius: 6px;
+  padding: 0.6rem 1rem;
+  margin: 1rem 0;
+}
+.crumbs { margin: 1rem 0; font-size: 1.05rem; }
+.crumb-sep { color: var(--muted); }
+.files-table { border: 1px solid var(--border); border-radius: 6px; }
+.files-table th { background: var(--sidebar-bg); }
+.file-link { display: flex; align-items: center; gap: 0.5rem; color: var(--fg); }
+.file-link:hover { color: var(--accent); }
+.file-link .icon { flex-shrink: 0; }
+.content h1 .icon { vertical-align: -3px; margin-right: 0.35rem; }
+.file-actions { margin: 1rem 0; }
+.file-actions .button { margin-right: 0.5rem; }
+.file-view {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+.file-view .line-numbers {
+  padding: 1rem 0.6rem 1rem 0.9rem;
+  text-align: right;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.5;
+  border-right: 1px solid var(--border);
+  user-select: none;
+}
+.file-view pre { margin: 0; border-radius: 0; background: none; }
+.file-view pre code { line-height: 1.5; }
+.result h3 { margin: 0 0 0.3rem; }
+.result p { margin: 0.3rem 0; }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: static;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 1rem;
+  }
+  /* Collapsible nav: search always visible, links behind a toggle.
+     Pure CSS (checkbox hack), no JS, and no extra vertical scroller. */
+  .nav-toggle-label {
+    display: block;
+    cursor: pointer;
+    font-weight: 600;
+    text-align: center;
+    padding: 0.5rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--code-bg);
+  }
+  .sidebar nav { display: none; }
+  .sidebar .nav-toggle:checked ~ nav { display: block; }
+  .topbar { padding: 0.6rem 1rem; gap: 1rem; flex-wrap: wrap; }
+  .brand { font-size: 1.05rem; }
+  /* Collapsible navbar: hamburger label shows, nav becomes a dropdown
+     panel under the bar when checked. Pure CSS (checkbox hack). */
+  .menu-toggle-label {
+    display: block;
+    cursor: pointer;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--code-bg);
+  }
+  .topnav {
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    order: 4;
+    border-top: 1px solid var(--border);
+    background: var(--sidebar-bg);
+  }
+  .menu-toggle:checked ~ .topnav { display: flex; }
+  .topnav a { padding: 0.6rem 0.25rem; }
+  .content { padding: 1.25rem 1rem; max-width: none; }
+  .hero h1 { font-size: 2.2rem; }
+  .cards { grid-template-columns: 1fr; }
+  .pager { flex-direction: column; }
+  .pager.next { flex-direction: column; text-align: left; }
+  /* Wide tables scroll horizontally instead of breaking the layout. */
+  .content table { display: block; overflow-x: auto; }
+  .files-table .commit-col { display: none; }
+  .file-view .line-numbers { font-size: 0.8em; padding-left: 0.6rem; }
+  pre { font-size: 0.85em; }
+}
