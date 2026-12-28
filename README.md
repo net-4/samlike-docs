@@ -15,6 +15,15 @@ Then open http://127.0.0.1:8080.
 Environment variables: `PORT` (default `8080`), `HOST` (default
 `127.0.0.1`), `DOCS_DIR`, `STATIC_DIR`.
 
+## Download the website
+
+Open `/book` from the site navigation to create a print-ready handbook of all
+documentation pages. It includes a cover, linked contents, chapter pages with
+syntax-colored code, an appendix describing every function in the tracked C
+files, and an alphabetical index linking to chapters, sections, and functions.
+The browser print dialog opens automatically; choose **Save as PDF** to
+download a PDF.
+
 ## Deploy on Render (free)
 
 The included `render.yaml` and `Dockerfile` configure a free Render web
@@ -45,7 +54,9 @@ order: 2
 
 - `src/main.rs`, bootstrap
 - `src/docs.rs`, load, front matter, Markdown rendering, search
+- `src/book.rs`, print-ready documentation book with contents and index
 - `src/layout.rs`, page shell (header, sidebar, dark-mode toggle, prev/next)
-- `src/routes.rs`, `/`, `/docs/{slug}`, `/search`, `/healthz`, `/static/*`
-- `static/style.css`, the only stylesheet (CSS-only dark mode via
-  `prefers-color-scheme`, plus a manual toggle persisted in `localStorage`)
+- `src/routes.rs`, `/`, `/book`, `/docs/{slug}`, `/search`, `/healthz`, `/static/*`
+- `static/style.css`, site styles and CSS-only dark mode (OS preference plus a
+  manual toggle persisted in `localStorage`)
+- `static/book.css`, print-book styles

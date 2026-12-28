@@ -22,6 +22,7 @@ pub fn router(docs: Arc<Docs>, repo_root: PathBuf) -> Router {
 
     Router::new()
         .route("/", get(home))
+        .route("/book", get(book_page))
         .route("/docs/{slug}", get(doc_page))
         .route("/search", get(search))
         .route("/files", get(crate::files::files_root))
@@ -79,6 +80,7 @@ async fn home(State(state): State<AppState>) -> Html<String> {
   <a class="card" href="/docs/opcodes"><h3>Opcode reference</h3><p>All 21 opcodes: values, byte lengths, and what the assembler can emit.</p></a>
   <a class="card" href="/docs/samcode"><h3>samcode syntax</h3><p>Sections, labels, <code>db</code>, <code>mov</code> and <code>lea</code> addressing modes.</p></a>
   <a class="card" href="/files"><h3>Browse files</h3><p>GitHub-style browser for the <code>samlike</code> source tree, directories, last commits, and highlighted files.</p></a>
+  <a class="card" href="/book"><h3>Download the website</h3><p>Open a print-ready book of the documentation and save it as a PDF.</p></a>
 </div>
 
 <h2>Example</h2>
@@ -87,6 +89,10 @@ async fn home(State(state): State<AppState>) -> Html<String> {
         example = example
     );
     Html(render(&state.docs, "Home", None, &content))
+}
+
+async fn book_page(State(state): State<AppState>) -> Html<String> {
+    Html(crate::book::render(&state.docs))
 }
 
 async fn doc_page(State(state): State<AppState>, Path(slug): Path<String>) -> impl IntoResponse {

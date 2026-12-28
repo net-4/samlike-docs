@@ -1,3 +1,4 @@
+mod book;
 mod docs;
 mod files;
 mod highlight;

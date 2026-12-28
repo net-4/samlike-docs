@@ -1,4 +1,90 @@
-use crate::docs::Docs;
+use crate::docs::{Docs, TocItem};
+
+const SECTION_TIMELINE_SCRIPT: &str = r#"<script>
+(function () {
+  var timeline = document.querySelector(".section-timeline");
+  if (!timeline) return;
+  var links = Array.from(timeline.querySelectorAll("a[href^='#']"));
+  function linkId(link) {
+    var id = link.hash.slice(1);
+    try { return decodeURIComponent(id); }
+    catch (_) { return id; }
+  }
+  function activate(id) {
+    links.forEach(function (link) {
+      var active = linkId(link) === id;
+      link.classList.toggle("active", active);
+      link.closest("li").classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  var sections = links.map(function (link) {
+    return document.getElementById(linkId(link));
+  }).filter(Boolean);
+  if (!sections.length) return;
+
+  var pendingId = null;
+  var settleTimer = 0;
+  var scheduled = false;
+  function updateFromScroll() {
+    var active = sections[0];
+    var marker = 100;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i].getBoundingClientRect().top <= marker) active = sections[i];
+      else break;
+    }
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+      active = sections[sections.length - 1];
+    }
+    activate(active.id);
+  }
+
+  function settlePending() {
+    pendingId = null;
+    updateFromScroll();
+  }
+  function onScroll() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(function () {
+      scheduled = false;
+      if (pendingId) {
+        activate(pendingId);
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(settlePending, 220);
+      } else {
+        updateFromScroll();
+      }
+    });
+  }
+
+  if (location.hash) {
+    var initialId = location.hash.slice(1);
+    try { initialId = decodeURIComponent(initialId); }
+    catch (_) {}
+    if (sections.some(function (section) { return section.id === initialId; })) {
+      activate(initialId);
+    } else {
+      updateFromScroll();
+    }
+  } else {
+    updateFromScroll();
+  }
+
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  links.forEach(function (link) {
+    link.addEventListener("click", function () {
+      pendingId = linkId(link);
+      activate(pendingId);
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settlePending, 220);
+    });
+  });
+})();
+</script>"#;
 
 pub fn escape_html(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -39,6 +125,18 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
         }
         nav.push_str("</ul>");
     }
+
+    let (layout_class, timeline, timeline_script) = current_slug
+        .and_then(|slug| docs.find(slug))
+        .filter(|doc| !doc.toc.is_empty())
+        .map(|doc| {
+            (
+                "layout has-timeline",
+                render_timeline(&doc.toc),
+                SECTION_TIMELINE_SCRIPT,
+            )
+        })
+        .unwrap_or(("layout", String::new(), ""));
 
     // Load Mermaid (CDN) only on pages that actually contain a diagram,
     // so plain doc pages stay JS-free apart from the theme toggle.
@@ -138,11 +236,12 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
   <nav class="topnav" aria-label="Primary">
     <a href="/docs/introduction">Docs</a>
     <a href="/files">Files</a>
+    <a href="/book">Download the website</a>
     <a href="https://github.com/net-4/samlike" rel="noopener">GitHub</a>
   </nav>
   <button id="theme-toggle" type="button" aria-label="Toggle dark mode">Dark</button>
 </header>
-<div class="layout">
+<div class="{layout_class}">
   <aside class="sidebar">
     <input type="checkbox" id="nav-toggle" class="nav-toggle">
     <label for="nav-toggle" class="nav-toggle-label">Browse documentation</label>
@@ -155,6 +254,7 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
     {content}
     {pager}
   </main>
+  {timeline}
 </div>
 <footer class="footer">
   <p>samlike: a simple emulator with an assembler. Documentation served by a Rust (Axum) backend.</p>
@@ -178,13 +278,39 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
     }});
   }})();
 </script>
+{timeline_script}
 {mermaid_scripts}
 </body>
 </html>"#,
         title = escape_html(title),
         nav = nav,
+        layout_class = layout_class,
         content = content,
         pager = pager,
+        timeline = timeline,
+        timeline_script = timeline_script,
         mermaid_scripts = mermaid_scripts,
     )
+}
+
+fn render_timeline(items: &[TocItem]) -> String {
+    let mut html = String::from(
+        r#"<aside class="section-timeline" aria-label="On this page">
+  <p class="section-timeline-title">On this page</p>
+  <nav aria-label="Section timeline"><ol>"#,
+    );
+    for item in items {
+        let class = if item.level == 3 {
+            " class=\"timeline-subsection\""
+        } else {
+            ""
+        };
+        html.push_str(&format!(
+            "<li{class}><a href=\"#{id}\">{title}</a></li>",
+            id = escape_html(&item.id),
+            title = escape_html(&item.title),
+        ));
+    }
+    html.push_str("</ol></nav></aside>");
+    html
 }

@@ -1,5 +1,5 @@
-use pulldown_cmark::{html, Options, Parser};
-use std::collections::HashMap;
+use pulldown_cmark::{html, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,8 +11,16 @@ pub struct Doc {
     pub section: String,
     pub order: u32,
     pub html: String,
+    pub toc: Vec<TocItem>,
     /// Raw Markdown (front matter stripped), kept for search.
     pub source: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct TocItem {
+    pub id: String,
+    pub title: String,
+    pub level: u8,
 }
 
 #[derive(Debug)]
@@ -148,7 +156,7 @@ fn parse_doc(path: &Path, text: &str) -> Doc {
         title = stem.replace('-', " ");
     }
 
-    let html = render_markdown(body);
+    let (html, toc) = render_markdown_with_toc(body);
 
     Doc {
         slug,
@@ -156,6 +164,7 @@ fn parse_doc(path: &Path, text: &str) -> Doc {
         section,
         order,
         html,
+        toc,
         source: body.trim().to_string(),
     }
 }
@@ -163,12 +172,117 @@ fn parse_doc(path: &Path, text: &str) -> Doc {
 /// Render Markdown (tables, strikethrough, footnotes) to HTML, with
 /// code-block syntax highlighting and Mermaid fences converted to divs.
 pub fn render_markdown(body: &str) -> String {
+    render_markdown_with_toc(body).0
+}
+
+fn render_markdown_with_toc(body: &str) -> (String, Vec<TocItem>) {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES;
-    let parser = Parser::new_ext(body, options);
-    let mut html = String::new();
-    html::push_html(&mut html, parser);
-    crate::highlight::highlight_html(&html)
+    let events: Vec<Event<'_>> = Parser::new_ext(body, options).collect();
+    let mut rendered_events = Vec::with_capacity(events.len());
+    let mut toc = Vec::new();
+    let mut used_ids = HashSet::new();
+    let mut i = 0;
+
+    while i < events.len() {
+        let heading = match &events[i] {
+            Event::Start(Tag::Heading {
+                level,
+                id,
+                classes,
+                attrs,
+            }) if matches!(*level, HeadingLevel::H2 | HeadingLevel::H3) => {
+                Some((*level, id.clone(), classes.clone(), attrs.clone()))
+            }
+            _ => None,
+        };
+
+        let Some((level, existing_id, classes, attrs)) = heading else {
+            rendered_events.push(events[i].clone());
+            i += 1;
+            continue;
+        };
+
+        let end = (i + 1..events.len())
+            .find(|&index| {
+                matches!(
+                    &events[index],
+                    Event::End(TagEnd::Heading(end_level)) if *end_level == level
+                )
+            })
+            .expect("pulldown-cmark emits balanced heading events");
+        let title = plain_heading_text(&events[i + 1..end]);
+        let id = existing_id
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| unique_heading_id(&title, &mut used_ids));
+        let toc_level = match level {
+            HeadingLevel::H2 => 2,
+            HeadingLevel::H3 => 3,
+            _ => unreachable!("only h2 and h3 headings enter the timeline"),
+        };
+
+        if !title.is_empty() {
+            toc.push(TocItem {
+                id: id.clone(),
+                title,
+                level: toc_level,
+            });
+        }
+
+        rendered_events.push(Event::Start(Tag::Heading {
+            level,
+            id: Some(id.into()),
+            classes,
+            attrs,
+        }));
+        rendered_events.extend(events[i + 1..=end].iter().cloned());
+        i = end + 1;
+    }
+
+    let mut rendered_html = String::new();
+    html::push_html(&mut rendered_html, rendered_events.into_iter());
+    (crate::highlight::highlight_html(&rendered_html), toc)
+}
+
+fn plain_heading_text(events: &[Event<'_>]) -> String {
+    let mut text = String::new();
+    for event in events {
+        match event {
+            Event::Text(value) | Event::Code(value) | Event::InlineMath(value) => {
+                text.push_str(value);
+            }
+            Event::SoftBreak | Event::HardBreak => text.push(' '),
+            _ => {}
+        }
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn unique_heading_id(title: &str, used_ids: &mut HashSet<String>) -> String {
+    let mut base = String::new();
+    let mut separator = false;
+    for ch in title.to_lowercase().chars() {
+        if ch.is_alphanumeric() {
+            if separator && !base.is_empty() {
+                base.push('-');
+            }
+            base.push(ch);
+            separator = false;
+        } else {
+            separator = true;
+        }
+    }
+    if base.is_empty() {
+        base.push_str("section");
+    }
+
+    let mut id = base.clone();
+    let mut suffix = 2;
+    while !used_ids.insert(id.clone()) {
+        id = format!("{base}-{suffix}");
+        suffix += 1;
+    }
+    id
 }
 
 /// "01-introduction" -> "introduction"
@@ -189,4 +303,23 @@ fn snippet_around(source: &str, pos: usize) -> String {
         .unwrap_or(source.len());
     let text = source[start..end].replace('\n', " ");
     format!("…{}…", text.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_markdown_with_toc;
+
+    #[test]
+    fn headings_get_anchor_ids_and_timeline_entries() {
+        let (html, toc) = render_markdown_with_toc(
+            "# Example\n\n## What exists today\n\n### `call` and labels\n\n## What exists today\n",
+        );
+
+        assert!(html.contains("<h2 id=\"what-exists-today\">What exists today</h2>"));
+        assert!(html.contains("<h3 id=\"call-and-labels\"><code>call</code> and labels</h3>"));
+        assert!(html.contains("<h2 id=\"what-exists-today-2\">"));
+        assert_eq!(toc.len(), 3);
+        assert_eq!(toc[1].title, "call and labels");
+        assert_eq!(toc[1].level, 3);
+    }
 }
