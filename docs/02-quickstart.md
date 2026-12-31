@@ -20,6 +20,15 @@ This produces:
 - `build/libsamlike.a`, the static library (emulator + assembler)
 - `build/tests/SAMLIKE_TEST_EXE`, the test program
 
+The default is a debug build, which prints a trace of every line it assembles
+and every instruction it runs: over 1,000 lines for the test program. For quiet
+output, configure with the release build type instead:
+
+```sh
+cmake -S . -B build -DCMAKE_C_FLAGS=-DSAMLIKE_BUILD_TYPE=2
+cmake --build build
+```
+
 ## Run the test program
 
 ```sh
@@ -27,10 +36,27 @@ This produces:
 ```
 
 The test program reads the `.asm` file, assembles it into a fresh CPU, prints
-the assembled memory and label table, emulates it, then prints every register.
-It has no assertions, it is a smoke test for eyeballing output.
+the start of memory and the label table, runs the program, then prints every
+register. Registers are numbered by their
+[register code](memory-and-registers#registers), so line `1` is `r0`. The
+register dump starts like this:
 
-The helper script `run_test.sh` does the same thing (it assumes `build/` already exists):
+```text
+stopped at ip=8231
+1 = 55
+2 = 89
+3 = 0
+4 = 34
+```
+
+`r0 = 55` is the 10th Fibonacci number, see [Examples](examples). The program
+has no assertions, so it is a smoke test for checking output by eye. The
+`tests/` folder holds [more programs](examples#test-programs) to run the same
+way. `ctest` does not work yet: it starts the test program without a file, and
+it crashes.
+
+The helper script `run_test.sh` rebuilds and runs the same program (it assumes
+`build/` is already configured):
 
 ```sh
 ./run_test.sh
@@ -45,14 +71,18 @@ Create `hello.asm`:
   msg: db "Hello, World!", 0
 
 .text:
-  mov r0, 5
-  mov r1, r0
-  mov r2, [msg]
+  mov r0, 0           ; total
+  mov r1, 5           ; counter
+
+loop:
+  add r0, r1          ; total = total + counter
+  sub r1, 1
+  cmp r1, 0
+  jnz loop            ; repeat until the counter is 0
+
+  mov r2, [msg]       ; first byte of the string
   exit
 ```
 
-Then run it through the test executable. `mov r2, [msg]` loads the first byte
-of the string (`H`, 72) into `r2`, see [samcode](samcode) for the addressing modes.
-
-> The current `tests/code.asm` smoke test calls a label defined later in the
-> file, returns, and leaves `r0` set to `100`. See [Examples](examples).
+Run it with the test program. It ends with `r0 = 15` (line `1`) and `r2 = 72`,
+the letter `H` (line `3`).

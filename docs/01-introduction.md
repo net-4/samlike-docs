@@ -17,14 +17,19 @@ function linkage is not implemented yet.
 
 ## What exists today
 
+`samcode` can now express loops, conditions, subroutines and recursion. The
+bundled test program, `tests/code.asm`, computes a Fibonacci number.
+
 | Piece | State |
 |---|---|
-| Emulator (`cpu.c`, `opcodes.c`, `sammem.c`) | Working, fetch/decode/execute loop, stack, flags |
-| Assembler (`samcode/state.c`) | Working for `.data:` / `.text:`, `db`, labels (including forward references), `mov`, `lea`, `call`, `nop`, `ret`, `exit` |
+| Emulator (`cpu.c`, `opcodes.c`, `sammem.c`) | Working: 29 opcodes for moves, `lea`, add and subtract, compare, jumps, call/return and the stack |
+| Assembler (`samcode/state.c`) | Working: `.data:` / `.text:`, `db`, `;` comments, labels with forward references, and every opcode |
 | Host-function ports (`.extern`, `porta`/`portb`/`pcall`) | Designed in the README, **not implemented** |
-| `dw`, comments, assembler `add` / `addi` / `addi2` / `sub` / `jumpabs` / `push` / `pop` | **Not implemented yet** |
+| `dw`, `equ`, `times` | **Not implemented yet** |
 
-See [Roadmap](roadmap) for what is planned and [Known issues](roadmap#known-issues) for what is known to be wrong.
+The assembler still accepts some bad input without complaint, so read
+[What happens to mistakes](samcode#what-happens-to-mistakes) before writing
+larger programs. Bugs are listed under [Known issues](roadmap#known-issues).
 
 ## How the pieces fit
 
@@ -33,8 +38,7 @@ See [Roadmap](roadmap) for what is planned and [Known issues](roadmap#known-issu
    later in the file. `sc_init()` then parses the source line by line and writes
    bytes directly into emulator memory: data into `.data`, instructions into
    `.text`.
-3. `sam_cpu_emulate()` runs the program from `.text` until `exit` (or an
-   unknown/stop signal).
+3. `sam_cpu_emulate()` runs the program from `.text` until it reaches `exit`.
 
 The whole library builds as one static library, `libsamlike.a`, from
 `CMakeLists.txt`.

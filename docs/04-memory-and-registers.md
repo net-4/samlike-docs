@@ -17,14 +17,27 @@ declared in `sammem.h`:
 | `.text` | `8192` | Instruction pointer starts at `8191`, first fetch is `8192` |
 | Stack top | `32767` | Stack grows **down** from here |
 
-`sam_cpu_emulate()` initialises `rsp` to the stack top before running.
-`call` pushes the return address (4 bytes) onto the stack; `ret` pops it.
-`push`/`pop` are 1-byte operations (see the [opcode table](opcodes)).
+Addresses are not bounds-checked. A load past `32767`, or a `pop` on an empty
+stack, reads outside the array.
+
+## Stack
+
+`sam_cpu_emulate()` sets `rsp` to the stack top before running. `rsp` points at
+the next free byte: a push writes there and then moves `rsp` down.
+
+| Instruction | Bytes moved |
+|---|---:|
+| `push` / `pop` | 1 |
+| `push2` / `pop2` | 4 |
+| `call` / `ret` | 4 (the return address) |
+
+A 4-byte push writes the most significant byte first, at the highest address.
+So after `push2 r0`, the byte at `rsp + 1` is the **low** byte of `r0`.
 
 ## Registers
 
 Registers are **1-based** codes, stored in `reg_t.v[REG_COUNT]` and accessed
-through `REG(X)`, which indexes `v[X - 1]`:
+through `REG(X)`, which indexes `v[X - 1]`. All are 32 bits:
 
 | Register | Code | Register | Code |
 |---|---|---|---|
@@ -47,12 +60,21 @@ The assembler resolves names in `_resolve_register()`: `r0`–`r9` by digit, and
 
 ## Flags
 
-Two flags, stored in `flags_t`:
+Six flags, stored in `flags_t`. `cmp` computes all of them from `a - b`,
+setting or clearing each one:
 
-| Flag | Set when |
-|---|---|
-| `CF` (carry) | An `add`/`addi`/`addi2` overflows, or a `sub` borrows (`uu < vv`) |
-| `ZF` (zero) | An `add`/`sub` family result is `0` |
+| Flag | After `cmp` it is 1 when | Also set by |
+|---|---|---|
+| `CF` (carry) | `a < b` (unsigned) | `add` on overflow, `sub` on borrow |
+| `ZF` (zero) | `a == b` | `add` / `sub` when the result is 0 |
+| `SF` (sign) | bit 31 of the result is 1 | |
+| `OF` (overflow) | the signed subtraction overflows | |
+| `PF` (parity) | the low byte of the result has an even number of 1 bits | |
+| `AF` (auxiliary) | there is a borrow out of bit 3 | |
 
-Flags are only ever set to `1`, never cleared, see [Known issues](roadmap#known-issues).
-There are no conditional branches that consume them yet.
+Only `ZF` is read by any instruction (`jz` and `jnz`). The others can be read
+from C through `cpu.flag.v[RF_CF]` and so on.
+
+The `add` and `sub` families only ever **set** `CF` and `ZF`. They never clear
+them, so use `cmp` before a conditional jump.
+`mov`, `lea` and the stack instructions leave the flags alone.
