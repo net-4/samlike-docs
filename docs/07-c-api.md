@@ -19,7 +19,10 @@ Include the umbrella header to get everything:
 
 ```c
 cpu_t cpu = sam_cpu_new();      // zeroed 32 KiB memory, ip = TEXT - 1
-sam_cpu_emulate(&cpu);          // run until exit / signals.stop
+sam_cpu_emulate(&cpu);          // run until exit
+
+samuint_t r0 = cpu.reg.v[REG_R0 - 1];    // register codes are 1-based
+samint_t zf = cpu.flag.v[RF_ZF];         // flags are indexed directly
 ```
 
 `sam_cpu_emulate()` sets `rsp` to the stack top and then loops
@@ -31,7 +34,7 @@ There is also `sam_flags_new()` and the memory constructors
 ## Assembling from C
 
 ```c
-char *code = read_file("tests/code.asm");
+char *code = read_file("tests/code.asm");   // your own file reader
 
 cpu_t cpu = sam_cpu_new();
 sc_state_t state = sc_new(code, (const char *)code, &cpu);
@@ -42,21 +45,59 @@ sc_init();              // assembles the source into cpu.mem
 sam_cpu_emulate(&cpu);
 ```
 
-`sc_init()` aborts if `sc_preprocess()` was not called first.
+`sc_new()` asserts that its first two arguments are the same pointer, and
+assembles from its own copy of the source. `sc_init()` aborts if
+`sc_preprocess()` was not called first.
 
 ## Emitting instructions by hand
 
 The `sam_opc_*()` encoders return a `si_ret` pointing at a **shared** static
 instruction buffer. Copy each one into memory immediately with
-`sam_cpu_append_insts()`, which returns the advanced pointer:
+`sam_cpu_append_insts()`, which returns the advanced pointer. This program adds
+`5 + 4 + 3 + 2 + 1` in a loop:
 
 ```c
-samuchar_t *p = &cpu.mem.v[MEMORY_LOCATION_TEXT];
-p = sam_cpu_append_insts(sam_opc_movi(5, 12), p);
-p = sam_cpu_append_insts(sam_opc_addi(5, 11), p);
-p = sam_cpu_append_insts(sam_opc_exit(), p);
+#include "samlike.h"
+
+int main(void)
+{
+  cpu_t cpu = sam_cpu_new();
+  samuchar_t *p = &cpu.mem.v[MEMORY_LOCATION_TEXT];
+
+  p = sam_cpu_append_insts(sam_opc_movi(REG_R1, 5), p);        // 8192
+  p = sam_cpu_append_insts(sam_opc_addrr(REG_R0, REG_R1), p);  // 8198, loop
+  p = sam_cpu_append_insts(sam_opc_subi(REG_R1, 1), p);        // 8201
+  p = sam_cpu_append_insts(sam_opc_cmpri(REG_R1, 0), p);       // 8204
+  p = sam_cpu_append_insts(sam_opc_jnz(8198), p);              // 8207
+  p = sam_cpu_append_insts(sam_opc_exit(), p);                 // 8210
+
+  sam_cpu_emulate(&cpu);
+  printf("r0 = %u\n", cpu.reg.v[REG_R0 - 1]);                  // r0 = 15
+  return 0;
+}
+```
+
+Compile it against the built library:
+
+```sh
+cc -I path/to/samlike main.c path/to/samlike/build/libsamlike.a
 ```
 
 Do not hold onto the returned pointer across another encoder call, the
-buffer is reused. The encoders are declared in `opcodes.h`; the assembler
-uses the same functions internally.
+buffer is reused. By hand there are no labels, so you work out jump addresses
+from the [instruction lengths](opcodes).
+
+## Encoders
+
+| Group | Functions |
+|---|---|
+| Moves | `sam_opc_movi`, `movrr`, `movrma`, `movrma_am`, `movrrma`, `movrrma_am` |
+| Address | `sam_opc_lear`, `learpmaam`, `learmmaam` |
+| Control | `sam_opc_jumpabs`, `jz`, `jnz`, `call`, `ret`, `nop`, `exit` |
+| Stack | `sam_opc_pushr`, `pushr2`, `pushi`, `popr`, `popr2` |
+| Arithmetic | `sam_opc_addrr`, `addi`, `addi2`, `subrr`, `subi`, `subi2` |
+| Compare | `sam_opc_cmprr`, `cmpri` |
+
+All are declared in `opcodes.h`; the assembler uses the same functions
+internally. `sam_opc_pop` from earlier versions is gone, replaced by `popr` and
+`popr2`.

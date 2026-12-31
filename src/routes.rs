@@ -37,23 +37,25 @@ pub fn router(docs: Arc<Docs>, repo_root: PathBuf) -> Router {
 }
 
 async fn home(State(state): State<AppState>) -> Html<String> {
-    let example = r#".data:
-  var: db 10, 20
-  var2: db "Hello, World!", 0
+    let example = r#"; author: shrehanrajsingh
+; date: Thu 31 Dec 11:11PM
 
 .text:
-  mov r0, 5
-  mov r1, r0
-  mov r2, [var]
-  mov r3, [var + 2]
-  mov r4, [%r0]
-  mov r5, [%r0 + 1 * 8]
+  ; a simple program to calculate fib (n) with fib (0) = 0
+  mov r0, 0; variable 1
+  mov r1, 1; variable 2
+  mov r2, 10; n
 
-  lea r6, [%r0]
-  lea r7, [%r0 - 2]
-  lea r8, [%r0 + 5]
-  lea r9, [%r0 + 2 * 8]
+l1:
+  cmp r2, 0; while (r2 != 0)
+  jz l1_end
+  sub r2, 1; r2 = r2 - 1
+  mov r3, r0; r3 = r0
+  mov r0, r1; r0 = r1
+  add r1, r3; r1 = r1 + r3
+  jmp l1
 
+l1_end:
   exit"#;
     let example = crate::highlight::highlight(example, "asm");
 
@@ -77,14 +79,14 @@ async fn home(State(state): State<AppState>) -> Html<String> {
 
 <div class="cards">
   <a class="card" href="/docs/quickstart"><h3>Quickstart</h3><p>Build with CMake, run the test program, write your first <code>.asm</code> file.</p></a>
-  <a class="card" href="/docs/opcodes"><h3>Opcode reference</h3><p>All 21 opcodes: values, byte lengths, and what the assembler can emit.</p></a>
-  <a class="card" href="/docs/samcode"><h3>samcode syntax</h3><p>Sections, labels, <code>db</code>, <code>mov</code> and <code>lea</code> addressing modes.</p></a>
+  <a class="card" href="/docs/opcodes"><h3>Opcode reference</h3><p>All 29 opcodes: values, byte lengths, encodings, and assembler forms.</p></a>
+  <a class="card" href="/docs/samcode"><h3>samcode syntax</h3><p>Labels, arithmetic, loops and branches, the stack, and addressing modes.</p></a>
   <a class="card" href="/files"><h3>Browse files</h3><p>GitHub-style browser for the <code>samlike</code> source tree, directories, last commits, and highlighted files.</p></a>
   <a class="card" href="/book"><h3>Download the website</h3><p>Open a print-ready book of the documentation and save it as a PDF.</p></a>
 </div>
 
 <h2>Example</h2>
-<p>The canonical test program, <code>tests/code.asm</code>:</p>
+<p>The bundled test program, <code>tests/code.asm</code>, computes <code>fib(10)</code> and leaves <code>55</code> in <code>r0</code>:</p>
 <pre><code class="language-asm">{example}</code></pre>"#,
         example = example
     );

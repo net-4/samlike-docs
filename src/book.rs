@@ -401,14 +401,22 @@ const C_SOURCE_FILES: &[CSourceFile] = &[
             ("sam_opc_movrrma_am", "Encodes a load from a register-held base address plus a scaled offset (p × q)."),
             ("sam_opc_ret", "Encodes the one-byte return instruction."),
             ("sam_opc_nop", "Encodes the one-byte no-operation instruction."),
-            ("sam_opc_pushr", "Currently returns the shared instruction buffer without setting an opcode or length."),
-            ("sam_opc_pushi", "Currently returns the shared instruction buffer without setting an opcode or length."),
-            ("sam_opc_pop", "Currently returns the shared instruction buffer without setting an opcode or length."),
+            ("sam_opc_pushr", "Encodes a push of the lowest byte of a register."),
+            ("sam_opc_pushr2", "Encodes a push of all four bytes of a register."),
+            ("sam_opc_pushi", "Encodes a push of a one-byte immediate."),
+            ("sam_opc_popr", "Encodes a pop of one byte into a register."),
+            ("sam_opc_popr2", "Encodes a pop of four bytes into a register."),
             ("sam_opc_jumpabs", "Encodes an absolute jump to a 16-bit address."),
             ("sam_opc_addrr", "Encodes addition of one register into another."),
             ("sam_opc_subrr", "Encodes subtraction of one register from another."),
             ("sam_opc_addi", "Encodes addition of a one-byte immediate to a register."),
             ("sam_opc_addi2", "Encodes addition of a 32-bit immediate to a register."),
+            ("sam_opc_subi", "Encodes subtraction of a one-byte immediate from a register."),
+            ("sam_opc_subi2", "Encodes subtraction of a 32-bit immediate from a register."),
+            ("sam_opc_cmprr", "Encodes a comparison of two registers."),
+            ("sam_opc_cmpri", "Encodes a comparison of a register with a one-byte immediate."),
+            ("sam_opc_jz", "Encodes a jump taken when the zero flag is set."),
+            ("sam_opc_jnz", "Encodes a jump taken when the zero flag is clear."),
             ("sam_opc_call", "Encodes a call to a 16-bit absolute address."),
             ("sam_opc_exit", "Encodes the one-byte instruction that stops CPU emulation."),
             ("sam_opc_lear", "Encodes a register-to-register address calculation."),
@@ -443,8 +451,14 @@ const C_SOURCE_FILES: &[CSourceFile] = &[
             ("_getline_ptrs", "Sets pointers to the beginning and end of a source line."),
             ("_pp_size_mov", "Calculates the encoded byte length of a mov form during preprocessing."),
             ("_pp_size_lea", "Calculates the encoded byte length of a lea form during preprocessing."),
+            ("_pp_size_add", "Returns the encoded byte length of add or add2 during preprocessing."),
+            ("_pp_size_sub", "Returns the encoded byte length of sub or sub2 during preprocessing."),
+            ("_pp_size_pop", "Returns the encoded byte length of pop or pop2 during preprocessing."),
+            ("_pp_size_push", "Returns the encoded byte length of push or push2 during preprocessing."),
             ("_pp_size_data_db", "Counts the bytes emitted by numeric and quoted-string db values."),
             ("_pr_n", "Prints a bounded character range followed by a newline for debugging."),
+            ("_strip_comments", "Blanks a ; comment to the end of the line, ignoring semicolons inside quoted strings."),
+            ("_str_strdup", "Returns a heap-allocated copy of a string."),
         ],
     },
     CSourceFile {
@@ -482,9 +496,9 @@ mod tests {
         let function_count: usize = C_SOURCE_FILES.iter().map(|file| file.functions.len()).sum();
 
         assert_eq!(C_SOURCE_FILES.len(), 7);
-        assert_eq!(function_count, 65);
+        assert_eq!(function_count, 79);
         assert!(contents.contains("Appendix A"));
-        assert!(appendix.contains("the 65 function definitions"));
+        assert!(appendix.contains("the 79 function definitions"));
 
         let mut ids = HashSet::new();
         for file in C_SOURCE_FILES {
