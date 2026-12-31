@@ -101,9 +101,48 @@ pub fn escape_html(s: &str) -> String {
     out
 }
 
+/// What a page puts into the shared shell.
+#[derive(Default)]
+pub struct Page<'a> {
+    pub title: &'a str,
+    /// Description for search engines, if the page has its own.
+    pub description: Option<&'a str>,
+    /// Slug of the doc to mark as current in the sidebar.
+    pub current_doc: Option<&'a str>,
+    /// Entries for "On this page".
+    pub toc: &'a [TocItem],
+    /// Address and title of the page before this one, and of the one after.
+    pub prev: Option<(String, &'a str)>,
+    pub next: Option<(String, &'a str)>,
+    /// The page itself, already HTML.
+    pub content: &'a str,
+}
+
 /// Render a full page: header, sidebar nav, `content` (already HTML), and
 /// prev/next links when `current_slug` matches a doc.
 pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &str) -> String {
+    let index = current_slug.and_then(|slug| docs.index_of(slug));
+    let link = |i: usize| {
+        let doc = docs.docs.get(i)?;
+        Some((format!("/docs/{}", doc.slug), doc.title.as_str()))
+    };
+    render_page(
+        docs,
+        &Page {
+            title,
+            current_doc: current_slug,
+            toc: index.map_or(&[], |i| &docs.docs[i].toc),
+            prev: index.and_then(|i| i.checked_sub(1)).and_then(link),
+            next: index.and_then(|i| link(i + 1)),
+            content,
+            ..Page::default()
+        },
+    )
+}
+
+/// Render a full page: header, docs sidebar, and everything in `page`.
+pub fn render_page(docs: &Docs, page: &Page) -> String {
+    let content = page.content;
     let mut nav = String::new();
     for (section, items) in docs.nav_sections() {
         nav.push_str(&format!(
@@ -111,7 +150,7 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
             escape_html(section)
         ));
         for doc in items {
-            let active = current_slug == Some(doc.slug.as_str());
+            let active = page.current_doc == Some(doc.slug.as_str());
             nav.push_str(&format!(
                 "<li><a href=\"/docs/{}\"{}>{}</a></li>",
                 doc.slug,
@@ -126,17 +165,15 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
         nav.push_str("</ul>");
     }
 
-    let (layout_class, timeline, timeline_script) = current_slug
-        .and_then(|slug| docs.find(slug))
-        .filter(|doc| !doc.toc.is_empty())
-        .map(|doc| {
-            (
-                "layout has-timeline",
-                render_timeline(&doc.toc),
-                SECTION_TIMELINE_SCRIPT,
-            )
-        })
-        .unwrap_or(("layout", String::new(), ""));
+    let (layout_class, timeline, timeline_script) = if page.toc.is_empty() {
+        ("layout", String::new(), "")
+    } else {
+        (
+            "layout has-timeline",
+            render_timeline(page.toc),
+            SECTION_TIMELINE_SCRIPT,
+        )
+    };
 
     // Load Mermaid (CDN) only on pages that actually contain a diagram,
     // so plain doc pages stay JS-free apart from the theme toggle.
@@ -190,24 +227,17 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
     };
 
     let mut pager = String::new();
-    if let Some(slug) = current_slug {
-        if let Some(idx) = docs.index_of(slug) {
-            if idx > 0 {
-                let prev = &docs.docs[idx - 1];
-                pager.push_str(&format!(
-                    "<a class=\"pager\" href=\"/docs/{}\"><span>← Previous</span>{}</a>",
-                    prev.slug,
-                    escape_html(&prev.title)
-                ));
-            }
-            if let Some(next) = docs.docs.get(idx + 1) {
-                pager.push_str(&format!(
-                    "<a class=\"pager next\" href=\"/docs/{}\"><span>Next →</span>{}</a>",
-                    next.slug,
-                    escape_html(&next.title)
-                ));
-            }
-        }
+    if let Some((href, title)) = &page.prev {
+        pager.push_str(&format!(
+            "<a class=\"pager\" href=\"{href}\"><span>← Previous</span>{}</a>",
+            escape_html(title)
+        ));
+    }
+    if let Some((href, title)) = &page.next {
+        pager.push_str(&format!(
+            "<a class=\"pager next\" href=\"{href}\"><span>Next →</span>{}</a>",
+            escape_html(title)
+        ));
     }
 
     format!(
@@ -217,9 +247,9 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} | samlike</title>
-<meta name="description" content="samlike: a simple emulator with an assembler.">
+<meta name="description" content="{description}">
 <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=2">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=2">
 <script>
   // Set the theme before first paint; falls back to the OS preference.
   (function () {{
@@ -235,6 +265,7 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
   <label for="menu-toggle" class="menu-toggle-label" aria-label="Toggle navigation menu">☰ Menu</label>
   <nav class="topnav" aria-label="Primary">
     <a href="/docs/introduction">Docs</a>
+    <a href="/blog">Blog</a>
     <a href="/files">Files</a>
     <a href="/book">Download the website</a>
     <a href="https://github.com/net-4/samlike" rel="noopener">GitHub</a>
@@ -282,7 +313,11 @@ pub fn render(docs: &Docs, title: &str, current_slug: Option<&str>, content: &st
 {mermaid_scripts}
 </body>
 </html>"#,
-        title = escape_html(title),
+        title = escape_html(page.title),
+        description = escape_html(
+            page.description
+                .unwrap_or("samlike: a simple emulator with an assembler.")
+        ),
         nav = nav,
         layout_class = layout_class,
         content = content,

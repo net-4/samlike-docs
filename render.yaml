@@ -11,3 +11,8 @@ services:
         value: 0.0.0.0
       - key: REPO_DIR
         value: /app/samlike
+      # Secrets for the blog, set in Render's dashboard. See README.md.
+      - key: BLOG_GITHUB_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
