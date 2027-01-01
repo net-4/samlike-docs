@@ -249,7 +249,7 @@ pub fn render_page(docs: &Docs, page: &Page) -> String {
 <title>{title} | samlike</title>
 <meta name="description" content="{description}">
 <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png?v=2">
-<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="stylesheet" href="/static/style.css?v=3">
 <script>
   // Set the theme before first paint; falls back to the OS preference.
   (function () {{

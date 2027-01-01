@@ -7,6 +7,8 @@
   --code-bg: #f2f2ef;
   --accent: #0b5cad;
   --accent-hover: #084a8c;
+  --button: #0b5cad;
+  --button-hover: #084a8c;
   --tok-kw: #cf222e;
   --tok-num: #055cc5;
   --tok-str: #032f62;
@@ -28,6 +30,8 @@
     --code-bg: #222222;
     --accent: #6aa8e8;
     --accent-hover: #93c2f2;
+    --button: #1768be;
+    --button-hover: #1f77cf;
     --tok-kw: #ff7b72;
     --tok-num: #79c0ff;
     --tok-str: #a5d6ff;
@@ -49,6 +53,8 @@
   --code-bg: #222222;
   --accent: #6aa8e8;
   --accent-hover: #93c2f2;
+  --button: #1768be;
+  --button-hover: #1f77cf;
   --tok-kw: #ff7b72;
   --tok-num: #79c0ff;
   --tok-str: #a5d6ff;
@@ -69,6 +75,8 @@
   --code-bg: #f2f2ef;
   --accent: #0b5cad;
   --accent-hover: #084a8c;
+  --button: #0b5cad;
+  --button-hover: #084a8c;
   --tok-kw: #cf222e;
   --tok-num: #055cc5;
   --tok-str: #032f62;
@@ -322,13 +330,14 @@ img { max-width: 100%; }
 .button {
   display: inline-block;
   padding: 0.5rem 1.1rem;
-  background: var(--accent);
+  background: var(--button);
   color: #fff;
+  border: 1px solid transparent;
   border-radius: 4px;
   margin-right: 0.5rem;
 }
-.button:hover { background: var(--accent-hover); color: #fff; text-decoration: none; }
-.button.ghost { background: none; color: var(--accent); border: 1px solid var(--border); }
+.button:hover { background: var(--button-hover); color: #fff; text-decoration: none; }
+.button.ghost { background: none; color: var(--accent); border-color: var(--border); }
 
 .mermaid {
   margin: 1.5rem 0;
@@ -489,7 +498,6 @@ body.modal-open { overflow: hidden; }
 .editor summary { cursor: pointer; color: var(--muted); }
 .editor .button, .banner .button {
   margin: 0;
-  border: 1px solid var(--border);
   font: inherit;
   cursor: pointer;
 }
