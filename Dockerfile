@@ -22,4 +22,9 @@ RUN git clone --depth 1 --branch main https://github.com/net-4/samlike.git ./sam
 ENV HOST=0.0.0.0
 ENV REPO_DIR=/app/samlike
 
+# Blog posts live in their own repository. BLOG_GITHUB_TOKEN and ADMIN_PASSWORD
+# are secrets, so they are set on the server and not here.
+ENV BLOG_REPO=https://github.com/net-4/samlike-blog.git
+ENV BLOG_AUTHOR="shrehanrajsingh <67099026+shrehanrajsingh@users.noreply.github.com>"
+
 CMD ["website"]

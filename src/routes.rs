@@ -1,3 +1,5 @@
+use crate::admin::Login;
+use crate::blog::{post_list, Blog};
 use crate::docs::{resolve_dir, Docs};
 use crate::layout::{escape_html, render};
 use axum::extract::{Path, Query, State};
@@ -10,13 +12,16 @@ use std::sync::Arc;
 use tower_http::services::ServeDir;
 
 pub struct ServerState {
-    pub docs: Arc<Docs>,
+    pub docs: Docs,
     pub repo_root: PathBuf,
+    pub blog: Arc<Blog>,
+    /// `None` turns the blog editor off.
+    pub login: Option<Login>,
 }
 
 pub type AppState = Arc<ServerState>;
 
-pub fn router(docs: Arc<Docs>, repo_root: PathBuf) -> Router {
+pub fn router(state: AppState) -> Router {
     let static_dir =
         resolve_dir("STATIC_DIR", "static").unwrap_or_else(|_| std::path::PathBuf::from("static"));
 
@@ -31,9 +36,14 @@ pub fn router(docs: Arc<Docs>, repo_root: PathBuf) -> Router {
             axum::routing::post(crate::files::files_refresh),
         )
         .route("/files/{*path}", get(crate::files::files_path))
+        .route("/blog", get(crate::blog::index))
+        .route("/blog/{slug}", get(crate::blog::post))
+        .route("/blog/tags/{tag}", get(crate::blog::tag))
+        .nest_service("/blog/images", ServeDir::new(state.blog.images_dir()))
+        .merge(crate::admin::router(state.clone()))
         .route("/healthz", get(|| async { "ok" }))
         .nest_service("/static", ServeDir::new(static_dir))
-        .with_state(Arc::new(ServerState { docs, repo_root }))
+        .with_state(state)
 }
 
 async fn home(State(state): State<AppState>) -> Html<String> {
@@ -58,6 +68,16 @@ l1:
 l1_end:
   exit"#;
     let example = crate::highlight::highlight(example, "asm");
+
+    let posts = state.blog.published().unwrap_or_default();
+    let latest = if posts.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<h2>Latest posts</h2>\n{}\n<p><a href=\"/blog\">All posts</a></p>\n\n",
+            post_list(&posts[..posts.len().min(3)], "h3")
+        )
+    };
 
     let content = format!(
         r#"<div class="hero">
@@ -85,7 +105,7 @@ l1_end:
   <a class="card" href="/book"><h3>Download the website</h3><p>Open a print-ready book of the documentation and save it as a PDF.</p></a>
 </div>
 
-<h2>Example</h2>
+{latest}<h2>Example</h2>
 <p>The bundled test program, <code>tests/code.asm</code>, computes <code>fib(10)</code> and leaves <code>55</code> in <code>r0</code>:</p>
 <pre><code class="language-asm">{example}</code></pre>"#,
         example = example
@@ -122,18 +142,20 @@ async fn search(
     let q = params.get("q").cloned().unwrap_or_default();
     let mut content = format!("<h1>Search</h1>");
     if q.trim().is_empty() {
-        content
-            .push_str("<p>Enter a query in the search box to search all documentation pages.</p>");
+        content.push_str(
+            "<p>Enter a query in the search box to search all documentation pages and blog posts.</p>",
+        );
         return Html(render(&state.docs, "Search", None, &content));
     }
 
     let hits = state.docs.search(&q);
+    let posts = state.blog.search(&q);
     content.push_str(&format!(
         "<p>{} result(s) for <strong>{}</strong></p>",
-        hits.len(),
+        hits.len() + posts.len(),
         escape_html(&q)
     ));
-    if hits.is_empty() {
+    if hits.is_empty() && posts.is_empty() {
         content.push_str("<p>No matches. Try a register name, opcode, or function like <code>sam_cpu_emulate</code>.</p>");
     }
     for hit in hits {
@@ -143,6 +165,14 @@ async fn search(
             escape_html(&hit.doc.title),
             escape_html(&hit.doc.section),
             escape_html(&hit.snippet)
+        ));
+    }
+    for (post, snippet) in posts {
+        content.push_str(&format!(
+            "<div class=\"result\"><h3><a href=\"/blog/{}\">{}</a></h3><p class=\"muted\">Blog</p><p>{}</p></div>",
+            post.slug,
+            escape_html(&post.title),
+            escape_html(&snippet)
         ));
     }
     Html(render(&state.docs, "Search", None, &content))

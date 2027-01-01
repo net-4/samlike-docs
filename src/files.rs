@@ -5,6 +5,7 @@
 //! `git log -1 -- <path>`.
 
 use crate::docs::render_markdown;
+use crate::git::{fetch_and_pull, git_output, repo_status, RefreshResult};
 use crate::highlight::highlight;
 use crate::layout::{escape_html, render};
 use crate::routes::AppState;
@@ -13,7 +14,6 @@ use axum::http::{header, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use std::collections::HashMap;
 use std::path::{Path as FsPath, PathBuf};
-use std::process::Command;
 
 const FOLDER_SVG: &str = r##"<svg class="icon" width="18" height="18" viewBox="0 0 18 18" fill="#7aa5d2" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l2 2h4.5A1.5 1.5 0 0 1 14.5 6.5v7A1.5 1.5 0 0 1 13 15H3.5A1.5 1.5 0 0 1 2 13.5v-9z"/></svg>"##;
 
@@ -115,80 +115,6 @@ pub async fn files_refresh(State(state): State<AppState>) -> Response {
         .expect("valid redirect response")
 }
 
-#[derive(Debug)]
-struct RepoStatus {
-    dirty: bool,
-    ahead: usize,
-    behind: usize,
-    upstream: Option<String>,
-}
-
-fn repo_status(root: &FsPath) -> RepoStatus {
-    let dirty = git_output(root, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty());
-    let upstream = git_output(
-        root,
-        &[
-            "rev-parse",
-            "--abbrev-ref",
-            "--symbolic-full-name",
-            "@{upstream}",
-        ],
-    )
-    .filter(|s| !s.is_empty());
-    let (ahead, behind) = match &upstream {
-        Some(_) => {
-            let counts = git_output(
-                root,
-                &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-            )
-            .unwrap_or_default();
-            let mut it = counts.split_whitespace();
-            (
-                it.next().and_then(|n| n.parse().ok()).unwrap_or(0),
-                it.next().and_then(|n| n.parse().ok()).unwrap_or(0),
-            )
-        }
-        None => (0, 0),
-    };
-    RepoStatus {
-        dirty,
-        ahead,
-        behind,
-        upstream,
-    }
-}
-
-enum RefreshResult {
-    UpToDate,
-    Pulled,
-    DirtySkipped,
-    FetchFailed,
-    PullFailed,
-    NoUpstream,
-}
-
-fn fetch_and_pull(root: &FsPath) -> RefreshResult {
-    if git_output(root, &["fetch", "origin", "--quiet"]).is_none() {
-        return RefreshResult::FetchFailed;
-    }
-    let status = repo_status(root);
-    let Some(upstream) = status.upstream else {
-        return RefreshResult::NoUpstream;
-    };
-    let _ = upstream;
-    if status.behind == 0 {
-        return RefreshResult::UpToDate;
-    }
-    if status.dirty {
-        return RefreshResult::DirtySkipped;
-    }
-    if git_output(root, &["pull", "--ff-only", "--quiet"]).is_some() {
-        RefreshResult::Pulled
-    } else {
-        RefreshResult::PullFailed
-    }
-}
-
 async fn browse(state: &AppState, rel_raw: &str, params: HashMap<String, String>) -> Response {
     let root = &state.repo_root;
     if !root.is_dir() {
@@ -266,19 +192,6 @@ struct Commit {
     subject: String,
 }
 
-fn git_output(repo: &FsPath, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 fn last_commit(repo: &FsPath, rel: &str) -> Option<Commit> {
     let mut args: Vec<&str> = vec![
         "log",
@@ -304,7 +217,7 @@ fn current_branch(repo: &FsPath) -> String {
     git_output(repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|| "main".to_string())
 }
 
-fn url_encode_segment(segment: &str) -> String {
+pub fn url_encode_segment(segment: &str) -> String {
     let mut out = String::new();
     for byte in segment.bytes() {
         match byte {

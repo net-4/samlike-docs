@@ -87,16 +87,7 @@ impl Docs {
         self.docs
             .iter()
             .filter_map(|doc| {
-                let haystack = format!("{} {}", doc.title, doc.source).to_lowercase();
-                if !haystack.contains(&q) {
-                    return None;
-                }
-                // Snippet from the raw source, around the first match if
-                // the match is in the body (not just the title).
-                let snippet = match doc.source.to_lowercase().find(&q) {
-                    Some(p) => snippet_around(&doc.source, p),
-                    None => doc.source.lines().next().unwrap_or("").trim().to_string(),
-                };
+                let snippet = matching_snippet(&q, &doc.title, &doc.source)?;
                 Some(SearchHit { doc, snippet })
             })
             .collect()
@@ -126,25 +117,31 @@ pub fn resolve_dir(env_name: &str, name: &str) -> Result<PathBuf, Box<dyn Error>
     Err(format!("could not find `{name}/` directory").into())
 }
 
-fn parse_doc(path: &Path, text: &str) -> Doc {
-    let (mut title, mut section, mut order) = (String::new(), "Docs".to_string(), 0u32);
-    let mut body = text;
+/// Split off the `---` block of `key: value` lines at the top of a Markdown
+/// file. Returns the values by key, and the text after the block.
+pub fn front_matter(text: &str) -> (HashMap<&str, &str>, &str) {
+    let Some(rest) = text.strip_prefix("---\n") else {
+        return (HashMap::new(), text);
+    };
+    let Some(end) = rest.find("\n---") else {
+        return (HashMap::new(), text);
+    };
+    let fields = rest[..end]
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .collect();
+    (fields, &rest[end + 4..])
+}
 
-    if let Some(rest) = text.strip_prefix("---\n") {
-        if let Some(end) = rest.find("\n---") {
-            for line in rest[..end].lines() {
-                if let Some((key, value)) = line.split_once(':') {
-                    match key.trim() {
-                        "title" => title = value.trim().to_string(),
-                        "section" => section = value.trim().to_string(),
-                        "order" => order = value.trim().parse().unwrap_or(0),
-                        _ => {}
-                    }
-                }
-            }
-            body = &rest[end + 4..];
-        }
-    }
+fn parse_doc(path: &Path, text: &str) -> Doc {
+    let (fields, body) = front_matter(text);
+    let mut title = fields.get("title").unwrap_or(&"").to_string();
+    let section = fields.get("section").unwrap_or(&"Docs").to_string();
+    let order = fields
+        .get("order")
+        .and_then(|order| order.parse().ok())
+        .unwrap_or(0);
 
     let stem = path
         .file_stem()
@@ -175,7 +172,8 @@ pub fn render_markdown(body: &str) -> String {
     render_markdown_with_toc(body).0
 }
 
-fn render_markdown_with_toc(body: &str) -> (String, Vec<TocItem>) {
+/// Like [`render_markdown`], also returning the entries for "On this page".
+pub fn render_markdown_with_toc(body: &str) -> (String, Vec<TocItem>) {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES;
     let events: Vec<Event<'_>> = Parser::new_ext(body, options).collect();
@@ -289,6 +287,18 @@ fn unique_heading_id(title: &str, used_ids: &mut HashSet<String>) -> String {
 fn slugify(stem: &str) -> String {
     let stripped = stem.trim_start_matches(|c: char| c.is_ascii_digit());
     stripped.trim_start_matches('-').to_string()
+}
+
+/// If `query` (in lowercase) is in the title or the text, returns the part of
+/// the text around the first match, or its first line if only the title matches.
+pub fn matching_snippet(query: &str, title: &str, source: &str) -> Option<String> {
+    if let Some(pos) = source.to_lowercase().find(query) {
+        return Some(snippet_around(source, pos));
+    }
+    format!("{title} {source}")
+        .to_lowercase()
+        .contains(query)
+        .then(|| source.lines().next().unwrap_or("").trim().to_string())
 }
 
 fn snippet_around(source: &str, pos: usize) -> String {
